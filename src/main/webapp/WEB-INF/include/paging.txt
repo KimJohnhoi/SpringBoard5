@@ -1,0 +1,89 @@
+select * from post;
+
+SELECT COUNT(*) FROM POST;
+
+-- 페이지수 P. 5214.4
+-- 한페이지 당 출력수: 10개
+
+SELECT CEIL(52144 / 10) FROM DUAL; -- 페이지수 계산 무조건 올림
+
+SELECT * FROM POST
+WHERE DONG LIKE '%중앙동%'
+ORDER BY SEQ DESC;
+
+-- 오라클에서 번호 붙이기 방법
+-- 10G: ROWNUM
+-- 11G: ROW_NUMBER()
+
+
+-- 12C 이후: OFFSET....FECTH / NYSQL LIMIT 방식과 동일
+
+SELECT * FROM POST
+WHERE DONG LIKE '%중앙동%'
+ORDER BY SEQ DESC;
+
+
+SELECT ROW_NUMBER() OVER(ORDER BY SEQ DESC) RN,
+ZIPCODE, SIDO, GUGUN, DONG, BUNJI, SEQ
+FROM POST
+WHERE DONG LIKE '%중앙동%';
+
+
+-- 2페이지 10개만 데이터 가져오기
+-- RN 은 11~20번까지가 해당됨
+-- ORACLE 11G
+SELECT ROW_NUMBER() OVER(ORDER BY SEQ DESC) RN,
+ZIPCODE, SIDO, GUGUN, DONG, BUNJI, SEQ
+FROM POST
+WHERE DONG LIKE '%중앙동%'
+--AND  RN BETWEEN 11 AND 20; -- ERROR: 부적합한 식별자 실행순서 (SQL 실행순서: FROM - WHERE - SELECT)
+
+SET TIMING ON --(경과 시간: 00:00:00.367)
+SELECT *
+FROM
+(
+    SELECT ROW_NUMBER() OVER(ORDER BY SEQ DESC) RN,
+    ZIPCODE, SIDO, GUGUN, DONG, BUNJI, SEQ
+    FROM POST
+    WHERE DONG LIKE '%중앙%'
+) T
+WHERE T.RN BETWEEN 11 AND 20;
+
+-- ORACLE 12C
+-- MYSQL 방식
+SELECT ZIPCODE, SIDO, GUGUN, DONG, BUNJI, SEQ
+FROM POST
+WHERE DONG LIKE '%중앙%' LIMIT 0, 10
+
+
+-- ORACLE 방식 (줄번호가 없음)
+SET TIMING ON --(경과 시간: 00:00:00.113)
+SELECT ZIPCODE, SIDO, GUGUN, DONG, BUNJI, SEQ
+FROM POST
+WHERE DONG LIKE '%중앙%' 
+OFFSET 30 ROWS FETCH NEXT 10 ROWS ONLY; 
+--30(기준점 0~) 번 자료부터 다음 10ROWS 가져온다: 31번부터 10개
+
+
+=====================================================
+샘플데이타 추가하기
+
+-- 테이블 구조만 복사해오기
+CREATE TABLE POST2
+AS
+    SELECT * FROM POST
+    WHERE 1=0;
+
+-- 테스트용 샘플데이터 추가하기
+-- TRUNCATE TABLE POST2 -- 데이터만 삭제하기
+DECLARE
+    DATA1 VARCHAR2(100) := '샘플동';
+BEGIN
+  FOR I IN 1 .. 10000 
+    LOOP
+      INSERT INTO POST2 (ZIPCODE, SIDO, GUGUN, DONG, BUNJI, SEQ)
+      VALUES (TO_CHAR(I, '000000'), '부산', '부산진구', DATA1 || I, NULL, I);
+    END LOOP;
+  COMMIT;
+END;
+/
